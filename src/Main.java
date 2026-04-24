@@ -1,11 +1,15 @@
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 
 public class Main {
 
-    public static void main(String[] args) throws InterruptedException {
-        List<Thread> threads = new ArrayList<>();
+    public static void main(String[] args) throws InterruptedException, ExecutionException {
+        List<Future> threads = new ArrayList<>();
         String[] texts = new String[25];
         for (int i = 0; i < texts.length; i++) {
             texts[i] = generateText("aab", 30_000);
@@ -13,7 +17,7 @@ public class Main {
 
         long startTs = System.currentTimeMillis();// start time
         for (String text : texts) {
-            Runnable logic = () -> {
+            Callable task = () -> {
                 int maxSize = 0;
                 for (int i = 0; i < text.length(); i++) {
                     for (int j = 0; j < text.length(); j++) {
@@ -33,17 +37,20 @@ public class Main {
                     }
                 }
                 System.out.println(text.substring(0, 100) + " -> " + maxSize);
+                return maxSize;
             };
-            Thread thread = new Thread(logic);
-            threads.add(thread);
-            thread.start();
+            FutureTask<Integer> future = new FutureTask<>(task);
+            threads.add(future);
+            new Thread(future).start();
         }
-        for (Thread thread : threads) {
-            thread.join();
+        int max = 0;
+        for (Future thread : threads) {
+            max = Math.max(max, (int) thread.get());
         }
 
         long endTs = System.currentTimeMillis(); // end time
 
+        System.out.println("Max interval: " + max);
         System.out.println("Time: " + (endTs - startTs) + "ms");
     }
 
